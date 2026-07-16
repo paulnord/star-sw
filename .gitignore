@@ -1,0 +1,52 @@
+# STAR build products
+.sl73_x8664_gcc485/
+.consign
+*/.consign
+*.o
+*.so
+*.pcm
+*.d
+
+# ROOT data products
+*.root
+
+# Logs and scheduler output
+*.log
+*.out
+*.err
+*.stdout
+*.stderr
+condor/
+*.tmp
+*.tmpdir/
+problem_chrisstats_commands.sh.tmpdir/
+
+# Generated/check output directories
+chrisstats_chain_entry_check/
+part_count_check/
+part_count_quarantine_logs/
+stem_entry_check/
+regen_candidates/
+run13_fill_lists/
+fill_lists/
+
+# Generated reports/manifests
+*.tsv
+*.csv
+
+# Temporary/editor junk
+*~
+.#*
+.DS_Store
+
+# Old CVS metadata and editor backups
+CVS/
+*.bak
+*.swp
+.*.swp
+*.kate-swp
+.*.kate-swp
+
+# Local holding pen
+misc_loose_files/
+

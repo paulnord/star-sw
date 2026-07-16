@@ -1,0 +1,68 @@
+/* 
+ * \author S. Gliske, Aug 2012
+ *
+ * Selector for making M vs other variable plots, with spin sorting.  Used in
+ * computing the final cross section and spin asymmetry results.
+ *
+ */
+
+#ifndef _Pi0spinSelector_H_
+#define _Pi0spinSelector_H_
+
+#include <TTree.h>
+#include <TBranch.h>
+#include <TClonesArray.h>
+#include <TH1.h>
+#include <TH2.h>
+#include <TH3.h>
+#include <TSelector.h>
+#include <TVector3.h>
+
+#include <vector>
+#include <string>
+#include <list>
+
+class StSpinInfo_t;
+
+#include "StRoot/StEEmcPool/EEmcTreeContainers/EEmc2ParticleCandidate.h"
+#include "TriggerUser.h"
+#include "Pi0user.h"
+
+class Pi0spinSelector : public TSelector, public TriggerUser, public Pi0user {
+
+ public :
+   Pi0spinSelector( TTree *tree = 0 );
+   virtual ~Pi0spinSelector();
+
+   virtual void    Init(TTree *tree);
+   virtual Bool_t  Process(Long64_t entry);
+   virtual void    Terminate();
+   virtual Int_t   Version() const { return 2; }  // 0 - won't run, 1 - won't use init, 2 - works like expected (begin, slave begin, init)
+
+   void setRootS( Double_t rootS ){ mRootS = rootS; };
+
+ protected:
+
+   enum { TOT, S5, S6, S9, S10 };
+
+   Double_t mRootS;  // sqrt of mandelstam s in GeV
+
+   TH2F *hMpTA, *hMpTB, *hMxF;
+   TH3F *hMpTeta[5], *hMpTphiS[2][5], *hMxFphiS[2][5];
+   TH2F *hMetaInPT[nBinsPT];
+   TH2F *hMetaInXF[nBinsXF];
+   TH1F *hIM_pi0_tot,*hIM_pi0_s5,*hIM_pi0_s6,*hIM_pi0_s9,*hIM_pi0_s10,*hIM_pi0_s5_pT3,*hIM_pi0_s5_pT4,*hIM_pi0_s5_pT5,*hIM_pi0_s5_pT6,*hIM_pi0_s5_pT7,*hIM_pi0_s5_pT8,*hIM_pi0_s5_pT9,*hIM_pi0_s5_pT10,*hIM_pi0_s5_pT11,*hIM_pi0_s5_pT12,*hIM_pi0_s5_pT13,*hIM_pi0_s5_pT14,*hIM_pi0_s5_pT15,*hIM_pi0_s6_pT3,*hIM_pi0_s6_pT4,*hIM_pi0_s6_pT5,*hIM_pi0_s6_pT6,*hIM_pi0_s6_pT7,*hIM_pi0_s6_pT8,*hIM_pi0_s6_pT9,*hIM_pi0_s6_pT10,*hIM_pi0_s6_pT11,*hIM_pi0_s6_pT12,*hIM_pi0_s6_pT13,*hIM_pi0_s6_pT14,*hIM_pi0_s6_pT15,*hIM_pi0_s9_pT3,*hIM_pi0_s9_pT4,*hIM_pi0_s9_pT5,*hIM_pi0_s9_pT6,*hIM_pi0_s9_pT7,*hIM_pi0_s9_pT8,*hIM_pi0_s9_pT9,*hIM_pi0_s9_pT10,*hIM_pi0_s9_pT11,*hIM_pi0_s9_pT12,*hIM_pi0_s9_pT13,*hIM_pi0_s9_pT14,*hIM_pi0_s9_pT15,*hIM_pi0_s10_pT3,*hIM_pi0_s10_pT4,*hIM_pi0_s10_pT5,*hIM_pi0_s10_pT6,*hIM_pi0_s10_pT7,*hIM_pi0_s10_pT8,*hIM_pi0_s10_pT9,*hIM_pi0_s10_pT10,*hIM_pi0_s10_pT11,*hIM_pi0_s10_pT12,*hIM_pi0_s10_pT13,*hIM_pi0_s10_pT14,*hIM_pi0_s10_pT15 ;
+ private:
+   ClassDef(Pi0spinSelector,1);
+};
+
+#endif
+
+/*
+ * $Id: Pi0spinSelector.h,v 1.1 2012/11/26 22:04:53 sgliske Exp $
+ * $Log: Pi0spinSelector.h,v $
+ * Revision 1.1  2012/11/26 22:04:53  sgliske
+ * Main starting selector for data to compute cross section and spin asymetries
+ *
+ *
+ */

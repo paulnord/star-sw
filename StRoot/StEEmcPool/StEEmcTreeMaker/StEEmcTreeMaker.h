@@ -32,6 +32,7 @@
 #include <Rtypes.h>
 #include <TVector3.h>
 #include "StMaker.h"
+#include <map>
 
 // need this in the .h for linking purposes
 #include "StRoot/StTriggerUtilities/StTriggerSimuMaker.h"
@@ -47,6 +48,8 @@ class EEmcSmdCluster_t;
 class StEEmcHit_t;
 class EEmcHit_t;
 class TrigSet;
+
+class StEEmcA2EMaker;
 
 class StEEmcTreeMaker_t : public StMaker {
  public:
@@ -109,6 +112,8 @@ class StEEmcTreeMaker_t : public StMaker {
    Int_t              getNumParticleCandidates1() const;
    Int_t              getNumParticleCandidates2() const;
 
+   Int_t              getEEmcJPadc(int jp) const;
+
    TIter              getEEmcClusterIter();
    TIter              getEEmcHitIter();
    TIter              getEEmcParticleCandidateIter1();
@@ -170,6 +175,14 @@ class StEEmcTreeMaker_t : public StMaker {
    TClonesArray *mParticleArr2;
    TArrayF *mET0ht, *mET0tp;
 
+   //====================================================================//
+   //======== Add lists of ADCs for jet patches and EEMC towers =========//
+   //====================================================================//
+   //   map<int,int> mEtowAdc[720];
+   //   map<int,int> mEEmcJPadc[6];
+   //====================================================================//
+   //====================================================================//
+
    // makers
    StSpinInfoMaker_t* mSpinInfoMkr;
    StEEmcEnergyMaker_t* mEnMkr;
@@ -223,6 +236,8 @@ inline Int_t StEEmcTreeMaker_t::getNumPart1EventsWritten() const { return mNumPa
 inline void StEEmcTreeMaker_t::doMakePairs( Bool_t doIt ){ mDoMakePairs = doIt; };
 
 inline void StEEmcTreeMaker_t::setNumTowerThres( UInt_t num ){ mNumTowers = num; };
+
+//inline Int_t StEEmcTreeMaker_t::getEEmcJPadc(int jp) const { return mEEmcJPadc[jp]; }
 
 #endif
 

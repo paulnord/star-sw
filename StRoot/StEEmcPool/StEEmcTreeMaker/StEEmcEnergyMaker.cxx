@@ -43,6 +43,10 @@ Int_t StEEmcEnergyMaker_t::Make(){
    mEEmcEnergy.nTowers = 0;
    mEEmcEnergy.nStrips = 0;
 
+   //   for (int jp = 0; jp < 6; ++jp) mEEmcEnergy.mEEmcJPadc[jp] = -1;
+   //   for (int et = 0; et < 720; ++et) mEEmcEnergy.mEtowAdc[et] = -1;
+   
+
 #ifdef DEBUG
    cout << GetEventNumber() << " Number of towers/strips in A2CMaker? ";
    for( Int_t i=0; i<4; ++i )

@@ -39,6 +39,10 @@ public:
   int   getOutTPsum() const {return TPsum6b;} 
   int   getOutHT() const {return HT6b;}
   int   getOut12bit() const { return (getOutTPsum()<<6) + getOutHT();}
+
+  //===== added by JLD for EEMC trigger-matching (July 3, 2014) =====//
+  int getOutAdc6(int i) const {return adc6[i];}
+  int getOutChanID(int i) const {return chanID[i];}
   
 }; 
 #endif

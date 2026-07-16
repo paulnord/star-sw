@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+
+<job simulateSubmission="false" filesPerHour="60" nProcesses="1" >
+
+<shell>singularity exec -e -B /direct -B /star -B /afs -B /gpfs -B /sdcc/lustre02 /cvmfs/star.sdcc.bnl.gov/containers/rhic_sl7.sif</shell>
+
+<!--  Use this xml to make parts 2 and 3, given part 1 has already been computed.  -->
+<!--  Edit the "nProcesses" and "filesPerHour" parameters above to adjust how many
+      simultaneous jobs and which queue they'll be in.  Five minutes per run is a
+      decent estimate. -->
+
+<!-- lightly edited from 2018scheduler/makePart2n3xrootd.xml -->
+
+<command>
+
+<!-- 2026 updates-->
+echo "Setting up STAR environment inside Singularity"
+echo "SINGULARITY_CONTAINER=$SINGULARITY_CONTAINER"
+
+setenv USE_NFS4 1
+setenv GROUP_DIR /star/nfs4/AFS/star/group
+
+if ( -r $GROUP_DIR/star_cshrc.csh ) then
+    source $GROUP_DIR/star_cshrc.csh
+else
+    echo "ERROR: Cannot read $GROUP_DIR/star_cshrc.csh"
+    exit 1
+endif
+
+echo "GROUP_DIR=$GROUP_DIR"
+echo "STAR=$STAR"
+echo "STAR_LEVEL=$STAR_LEVEL"
+echo "STAR_HOST_SYS=$STAR_HOST_SYS"
+
+alias starver
+starver SL19b
+rehash
+
+echo "STAR=$STAR"
+echo "STAR_LEVEL=$STAR_LEVEL"
+echo "STAR_HOST_SYS=$STAR_HOST_SYS"
+echo "ROOTSYS=$ROOTSYS"
+which root4star
+
+<!-- Edit this line to adjust the directory where the trees are stored. -->
+set LOCATION=/gpfs01/star/scratch/&USER;
+set RUN=&RUN;
+
+echo User code starting at
+date
+
+
+# sleep a random number of seconds, so that multiple instances do not all start at once
+set SEC=`echo 'r=$RANDOM; let "r %= 60"; echo $r' | zsh`
+echo sleeping $SEC sec
+sleep ${SEC}s
+
+
+mkdir -p ${LOCATION}/&RUN;
+mkdir -p ${LOCATION}/&RUN;/log
+mkdir -p ${LOCATION}/ChrisSummaryStatistics
+
+<!-- Edit the following line to restrict the number of files considered. -->
+foreach FILE1 ( ${LOCATION}/${RUN}/st_*_${RUN}_*.EEmcTree_Part1.root )
+
+     <!--  Edit the following line to adjust for which algorithms trees are made. -->
+     foreach ALGO ( TSIU )
+
+          <!--  Edit the following two lines to adjust which trigger flag the files have. -->
+          <!--  Typically, data from run 6 is flag 'h' and MC for run 6 is 'f'.           -->
+          set FILE2=${FILE1:t:s/Part1.root/Part2/}.${ALGO}.root
+          set FILE3=${FILE1:t:s/Part1.root/Part3/}.${ALGO}.root
+
+          <!--  This is statement makes it so that existing files in the directory are not overwritten. -->
+          if ( ! -e ${FILE1:h}/$FILE3 ) then
+               echo $FILE1 $FILE2 $FILE3
+               echo In progress $JOBID >>! ${FILE1:h}/$FILE2
+               date >> ${FILE1:h}/$FILE2
+
+               # Make Part 2 and 3 for this ALGO
+               <!--  Change the last parameter 0 to a 1 if using MC data instead of real data. -->
+               echo root4star -b -q macros/makeEEmcTreePart2and3_${ALGO}.C\(\"${FILE1}\",\"${FILE2}\",\"${FILE3}\",-1,0\)
+               time root4star -b -q macros/makeEEmcTreePart2and3_${ALGO}.C\(\"${FILE1}\",\"${FILE2}\",\"${FILE3}\",-1,0\)
+
+               echo $FILE2 $FILE3 ${FILE1:h}
+               cp $FILE2 $FILE3 ${FILE1:h}
+
+          endif
+     end
+end
+
+echo All done at
+date
+
+ls -lh
+
+echo "Done with tree creation.  Running StRoot/StEEmcPool/EEmcTree/macros/runModifiedPi0Selector2015.C" 
+<!--
+echo "Done with tree creation.  Running summaryStatistics.C" 
+
+echo root4star -b -q macros/summaryStatistics.C\(\"${LOCATION}/${RUN}\/\",\"${LOCATION}\/summaryStatistics\/\"\)
+time root4star -b -q macros/summaryStatistics.C\(\"${LOCATION}/${RUN}\/\",\"${LOCATION}\/summaryStatistics\/\"\)
+-->
+
+
+echo root4star -b -q StRoot/StEEmcPool/EEmcTree/macros/runModifiedPi0Selector2015.C\(\"${LOCATION}/${RUN}\/\",\"${LOCATION}\/ChrisSummaryStatistics\/\"\)
+time root4star -b -q StRoot/StEEmcPool/EEmcTree/macros/runModifiedPi0Selector2015.C\(\"${LOCATION}/${RUN}\/\",\"${LOCATION}\/ChrisSummaryStatistics\/\"\)
+
+mv /gpfs01/star/scratch/&USER;/log_part23/output_&RUN;* $LOCATION/$RUN/log/
+
+</command>
+
+<SandBox>
+   <Package>
+      <File>file:./macros/makeEEmcTreePart2and3_TSIU.C</File>
+      <File>file:./StRoot/StEEmcPool/EEmcTree/macros/runModifiedPi0Selector2015.C</File>
+      <File>file:./.sl73_x8664_gcc485</File>
+   </Package>
+</SandBox>
+
+<stdout URL="file:/gpfs01/star/scratch/&USER;/log_part23/output_&RUN;-part2_3.log" />
+<stderr URL="file:/gpfs01/star/scratch/&USER;/log_part23/output_&RUN;-part2_3.err" />
+
+<Generator>
+   <Location>./condor</Location>
+</Generator>
+
+</job>
+
+<!-- CVS
+
+$Id: makeEEmcTreesPart2and3.xml,v 1.4 2013/03/11 18:18:28 sgliske Exp $
+$Log: makeEEmcTreesPart2and3.xml,v $
+Revision 1.4  2013/03/11 18:18:28  sgliske
+added comments for things to change if MC.
+Also, added explicit parameters -1,0 to the argument list for the .C file
+
+Revision 1.3  2013/02/28 17:29:14  sgliske
+forgot the stardev
+
+Revision 1.2  2013/02/28 17:22:14  sgliske
+bug fixes and updated comments
+
+-->

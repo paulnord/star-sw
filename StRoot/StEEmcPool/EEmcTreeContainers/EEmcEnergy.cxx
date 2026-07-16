@@ -61,6 +61,13 @@ void EEmcEnergy_t::Clear(const Option_t* ){
    eSmd.Clear();
 
    nTowers = nStrips = 0;
+
+   for (int jp = 0; jp < 6; ++jp) {
+     mEEmcJPadc[jp] = -1;
+     for (int et = 0; et < 120; ++et) mEtowAdc[jp][et] = -1;
+   }
+   //   for (int et = 0; et < 720; ++et) mEtowAdc[et] = -1;
+
 };
 
 /*

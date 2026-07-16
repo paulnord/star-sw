@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+
+<job simulateSubmission="false" filesPerHour="12" nProcesses="1" >
+
+<!-- lightly edited from 2018scheduler/makePart2n3xrootd.xml -->
+
+<command>
+
+<!-- Edit this line to adjust the directory where the trees are stored. -->
+set LOCATION=&LOCATION;
+set RUN=&RUN;
+set OUTDIR=&OUTDIR;
+
+echo User code starting at
+date
+
+echo changed starver SL16i to stardev on 5/25/2018
+echo changed stardev to starver SL18b
+
+starver SL18b
+
+echo root4star -b -q macros/summaryStatistics2d.C\(\"${LOCATION}/${RUN}\/\"\,\"${OUTDIR}\"\)
+time root4star -b -q macros/summaryStatistics2d.C\(\"${LOCATION}/${RUN}\/\"\,\"${OUTDIR}\"\)
+
+echo All done at
+date
+
+</command>
+
+<SandBox>
+   <Package>
+      <File>file:./macros/summaryStatistics2d.C</File>
+   </Package>
+</SandBox>
+
+<stdout URL="file:&OUTDIR;/output_&RUN;-summaryStatistics2d.log" />
+<stderr URL="file:&OUTDIR;/output_&RUN;-summaryStatistics2d.err" />
+
+<Generator>
+   <Location>./condor</Location>
+</Generator>
+
+</job>
+
+<!-- CVS
+
+$Id: makeSummaryStatistics2d_2023.xml pnord
+Revision 1.0  2023/06/14 pnord
+
+-->

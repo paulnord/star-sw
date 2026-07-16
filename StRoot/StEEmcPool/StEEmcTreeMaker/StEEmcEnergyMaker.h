@@ -40,6 +40,9 @@ class StEEmcEnergyMaker_t : public StMaker {
    void setStripThres( Float_t thres );  // for counting number of "high" strips
    void setNumTowerThres( UInt_t num );   // for placing a cut on the number of "high" towers
 
+   void setEEmcJPadc( Int_t jp, Int_t adc );
+   Int_t getEEmcJPadc( int jp ) const;
+
    /// TODO: write copy constructor and equals operator.  Should not
    /// ever be used anyhow, but for completeness should eventually
    /// write them.
@@ -56,6 +59,9 @@ class StEEmcEnergyMaker_t : public StMaker {
    UInt_t mNumTowers;
    Float_t mTowerThres, mStripThres;
 
+   int mEtowAdc[720];
+   int mEEmcJPadc[6];
+
  private:
    // for ROOT
    ClassDef( StEEmcEnergyMaker_t, 1 );
@@ -70,6 +76,9 @@ inline const EEmcEnergy_t* StEEmcEnergyMaker_t::getEEmcEnergyPtr() const { retur
 inline void StEEmcEnergyMaker_t::setTowerThres( Float_t thres ){ mTowerThres = thres; };
 inline void StEEmcEnergyMaker_t::setStripThres( Float_t thres ){ mStripThres = thres; };
 inline void StEEmcEnergyMaker_t::setNumTowerThres( UInt_t num ){ mNumTowers = num; };
+
+inline void StEEmcEnergyMaker_t::setEEmcJPadc( Int_t jp, Int_t adc ){ mEEmcJPadc[jp] = adc; };
+inline Int_t StEEmcEnergyMaker_t::getEEmcJPadc( int jp ) const { return mEEmcJPadc[jp]; };
 
 #endif
 

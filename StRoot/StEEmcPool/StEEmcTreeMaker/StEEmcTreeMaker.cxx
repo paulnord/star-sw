@@ -32,6 +32,17 @@
 #include "StRoot/StEEmcPool/StEEmcHitMaker/StESMDClustersPerSector.h"
 
 #include "StRoot/StEEmcUtil/EEmcGeom/EEmcGeomSimple.h"
+#include "StTriggerUtilities/Eemc/StEemcTriggerSimu.h"
+
+#include "StEEmcPool/StEEmcA2EMaker/StEEmcA2EMaker.h"
+#include "StEEmcPool/StEEmcA2EMaker/StEEmcTower.h"
+#include "StEmcTriggerMaker/StEmcTriggerMaker.h"
+#include "StRoot/StTriggerUtilities/Eemc/EEfeeTPTree.h"
+#include "StRoot/StTriggerUtilities/Eemc/EEfeeTP.h"
+
+#include "StEEmcUtil/database/StEEmcDb.h"
+#include "StEEmcUtil/database/EEmcDbItem.h"
+
 
 StEEmcTreeMaker_t::StEEmcTreeMaker_t( const Char_t *myName ) : StMaker( myName ), mNumEvents(0), mNumPart1EventsWritten(0), mMaxNumEvents(-1),
                                                                mSpinInfoIO(1), mEventHddrIO(1),
@@ -46,6 +57,8 @@ StEEmcTreeMaker_t::StEEmcTreeMaker_t( const Char_t *myName ) : StMaker( myName )
       mTree[i] = 0;
       mChain[i] = 0;
    };
+
+   //   for (int jp = 0; jp < 6; ++jp) mEEmcJPadc[jp] = -1;
 
    mVertex = new TVector3();
    mVertex->SetXYZ( -999, -999, -999 );
@@ -121,6 +134,10 @@ Int_t StEEmcTreeMaker_t::Init(){
             mTree[PART_1]->SetBranchAddress( "hardwareTriggers",   &mHrdTrigSet );
             mTree[PART_1]->SetBranchAddress( "softwareTriggers",   &mSftTrigSet );
 
+	    //            mTree[PART_1]->SetBranchAddress( "eemcTowAdc",   &mEtowAdc );
+	    //            mTree[PART_1]->SetBranchAddress( "eemcJPadc",   &mEEmcJPadc );
+	    //	    for (int jp = 0; jp < 6; ++jp) mEEmcJPadc[jp] = -1;
+
             // for searching for branches
             TObjArray *branchArray = mTree[PART_1]->GetListOfBranches();
 
@@ -175,6 +192,11 @@ Int_t StEEmcTreeMaker_t::Init(){
 
             mEEmcEnergy = 0;
             mTree[PART_1]->Branch( "eemcEnergy", &mEEmcEnergy );
+
+	    //	    mTree[PART_1]->Branch( "eemcTowAdc",   &mEtowAdc );
+	    //	    mTree[PART_1]->Branch( "eemcJPadc",   &mEEmcJPadc );
+	    //	    for (int jp = 0; jp < 6; ++jp) mEEmcJPadc[jp] = -1;
+
          };
       } else if( mIOStat[ PART_1 ] == IGNORE ){
          if( !mTreeRdr && !mEnMkr ){
@@ -359,6 +381,8 @@ Int_t StEEmcTreeMaker_t::fillPart1(){
 
       // fill the software trigger
       StTriggerSimuMaker *trgSimMkr= (StTriggerSimuMaker*) StMaker::GetChain()->GetMaker("StarTrigSimu");
+      //      StEEmcDb *mDbMaker= (StEEmcDb*) StMaker::GetChain()->GetDataSet("eemcDb");
+
       if( trgSimMkr ){
          // only copy Ids not vetoed
          std::vector< UInt_t > trigIds;
@@ -372,6 +396,90 @@ Int_t StEEmcTreeMaker_t::fillPart1(){
          };
 
          mSftTrigSet->insert( trigIds );
+
+	 //==== fill jet-patch ADC information =========//
+	 for (int jp = 0; jp < 6; ++jp) mEEmcEnergy->mEEmcJPadc[jp] = trgSimMkr->eemc->endcapJetPatchAdc(jp);
+
+	 //	 printf("EHT0 thresh = %d\n",trgSimMkr->eemc->endcapHighTowerTh(0));
+
+	 //	 for (int i=0;i<720;i++) mEEmcEnergy->mEtowAdc[i] = -1;
+	 for (int i=0;i<6;i++)
+	   for (int j=0;j<120;j++)
+	     mEEmcEnergy->mEtowAdc[i][j] = -1;
+
+	 //===== fill tower ADC information =========//
+	 EEfeeTPTree *feeTPTreeADC = trgSimMkr->eemc->feeTPTreeADC;
+	 int htowadc = -1;
+	 for (int itp=0;itp<90;itp++) {
+
+	   //	   printf("My try for a JP: JP = %d\n", ((int)(itp/15)+2)%6 );
+
+	   EEfeeTP *feeTP = feeTPTreeADC->TP(itp);
+	   //	   if (trgSimMkr->isTrigger(370801)) feeTP->print();
+
+	   //	   if (trgSimMkr->isTrigger(370801)) printf("NTOW\tCHAN\tADC\n");
+	   for (int iat=0;iat<feeTP->getNtow();iat++) {
+	     int chanid = feeTP->getOutChanID(iat);
+	     int towadc = feeTP->getOutAdc6(iat);
+	     //	     if (trgSimMkr->isTrigger(370801)) printf("%d\t%d\t%d\n",iat,chanid,towadc);
+	     if (trgSimMkr->isTrigger(370801)) if (mEEmcEnergy->mEtowAdc[(((int)(itp/15)+2)%6)][chanid]>=0) printf("Chan-%d already occupied!!! ADC = %d\n",chanid,mEEmcEnergy->mEtowAdc[(((int)(itp/15)+2)%6)][chanid]);
+	     mEEmcEnergy->mEtowAdc[(((int)(itp/15)+2)%6)][chanid] = towadc;
+	     //	     if (towadc>htowadc) {htowadc = towadc;};
+	   } // end loop over active towers
+
+	 } // end loop over trigger patches
+
+	 //	 if (trgSimMkr->isTrigger(370801)) printf("hightower = %d\n",htowadc);
+
+	 ETowEnergy_t eTowEne = mEEmcEnergy->eTow;
+	 StEEmcA2EMaker* a2EMakerPtr = dynamic_cast<StEEmcA2EMaker*>(GetMaker("EEmcA2EMaker"));
+	 //	 StEEmcDb *mDbMaker = a2EMakerPtr->mDbMaker;
+	 if (a2EMakerPtr) {
+	   //	   if (trgSimMkr->isTrigger(370801)) printf("high ADC = %d\thigh E = %f\n",a2EMakerPtr->hightower(0).adc(),a2EMakerPtr->hightower(0).energy());
+	   //	   if (trgSimMkr->isTrigger(370801)) a2EMakerPtr->hightower(0).print();
+
+	   Char_t subsectors[] = { 'A','B','C','D','E' };
+	   Char_t detectors[] = { 'T', 'P', 'Q', 'R' };
+  
+	   /// Get the database entry for this detector note, DB expects 
+	   /// sectors, eta counted from 1 not 0 for conformity with Star's ... 
+	   /// conventions.
+    	   if (trgSimMkr->isTrigger(370801)) {
+	     for (int sec=0;sec<12;sec++) {
+	       for (int sub=0;sub<5;sub++) {
+		 for (int eta=0;eta<12;eta++) {
+	     //		 for (int i=0;i<720;I++) {
+		   /*
+		   const EEmcDbItem *dbitem = mDbMaker->getTile( sec+1,subsectors[sub],eta+1, detectors[0] );
+		   if (dbitem) {
+		     if (dbitem->fail) continue;
+		     dbitem->print();
+		     //		     printf("ID-%d\tped = %f\tgain = %f\n",12*(5*sec+sub)+eta,dbitem->ped,dbitem->gain);
+		   };
+		   */
+		   //		 }
+		 }
+	       }
+	     }
+	   };
+
+	   /*
+	   for (int towerId = 0; towerId < 720; ++towerId) {
+	     EEmcElement_t& etow = eTowEne.getByIdx(towerId);
+	     if (etow.fail||etow.energy==0) continue;
+	     StEEmcTower &eemcTow = a2EMakerPtr->tower(towerId,0);
+	     if (eemcTow.fail()||eemcTow.energy()==0||eemcTow.stat()) continue;
+	     mEEmcEnergy->mEtowAdc[towerId] = eemcTow.adc();
+	     //	     mEEmcEnergy->mEtowAdc[towerId] = eemcTow.raw();
+
+	     //	     if (etow.energy!=eemcTow.energy()) cout << "DISAGREE!!!" << " " << etow.energy << " vs. " << eemcTow.energy() << endl;
+
+	   } // end loop over endcap towers
+	 */
+	 } else {
+	   LOG_WARN << "StAnalysisMaker::fillMuEmcCollectionInfo --- no StMuEmcCollection" << endm;
+	 };
+
       };
 
       if( mEventHddrIO )
@@ -669,6 +777,7 @@ void StEEmcTreeMaker_t::Clear(Option_t *opts ){
          mVertex->SetXYZ( -999, -999, -999 );
       mVertexRank = -999;
       mBbcOnlineTimeDiff = 0;
+      //      for (int jp = 0; jp < 6; ++jp) mEEmcJPadc[jp] = -1;
    };
 
    if( mIOStat[ PART_2 ] != IGNORE ){

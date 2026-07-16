@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+
+<job simulateSubmission="false" maxFilesPerProcess="1" fileListSyntax="xrootd" >
+
+<!-- Template parameters are
+   RUN - the run number
+-->
+
+<!-- Note: this xml script will not overwrite already existing part1 files. -->
+
+<!-- built from 2018scheduler/makePart1xrootd_2018ver.xml -->
+
+<command>
+
+echo User code starting at
+date
+
+
+echo changed from starver SL16i to stardev on 5/25/2018
+echo and then to SL18b 6/8/18
+
+<!-- stardev -->
+<!-- For Run 12 data try SL18b, as per locally compiled packages. 6/8/18 -->
+starver SL18b
+
+set OUTDIR=/gpfs01/star/scratch/&USER;
+set RUNDIR=&RUN;
+
+cp $FILELIST files.lis
+awk '!($2="")' files.lis > runfiles.lis
+
+foreach mudstinput ( `cat runfiles.lis` )
+echo $mudstinput
+
+echo Number of files in &RUN; is
+wc -l runfiles.lis
+
+ls -la
+set FILE1=$FILEBASENAME.EEmcTree_Part1.root
+
+mkdir $OUTDIR/$RUNDIR
+mkdir $OUTDIR/$RUNDIR/log
+
+if (! -e $OUTDIR/$RUNDIR/$FILE1 ) then
+
+    echo root4star -b -q macros/makeEEmcTreePart1.C\(-1, -1, \"$mudstinput\", \"$OUTDIR/$RUNDIR/$FILE1\"\)  
+    root4star -b -q macros/makeEEmcTreePart1.C\(-1,-1,\"$mudstinput\",\"$OUTDIR/$RUNDIR/$FILE1\"\) 
+
+    mv /gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME.std* $OUTDIR/$RUNDIR/log/
+
+endif
+
+echo All done at
+date
+ls -lh
+
+</command>
+
+<!-- SL64 for summer 2017 gcc 482, SL73 gcc 485 summer 2018 -->
+
+<SandBox>
+   <Package>
+      <File>file:./macros/makeEEmcTreePart1.C</File>
+      <File>file:./.sl73_gcc485</File>
+   </Package>
+</SandBox>
+
+<!-- Can change input fiels here --> 
+ 
+<input URL="file:/gpfs01/star/pwg_tasks/spin10/mDST/&RUN;/*.MuDst.root" nFiles="all" />
+
+  <stdout URL="file:/gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME.stdout" />
+  <stderr URL="file:/gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME.stderr" />
+  <Generator>
+    <Location>./condor</Location>
+  </Generator>
+
+</job>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+
+<job simulateSubmission="false" filesPerHour="60" nProcesses="1" >
+
+<shell>singularity exec -e -B /direct -B /star -B /afs -B /gpfs -B /sdcc/lustre02 /cvmfs/star.sdcc.bnl.gov/containers/rhic_sl7.sif</shell>
+
+<command>
+
+<!-- 2026 updates-->
+echo "Setting up STAR environment inside Singularity"
+echo "SINGULARITY_CONTAINER=$SINGULARITY_CONTAINER"
+
+setenv USE_NFS4 1
+setenv GROUP_DIR /star/nfs4/AFS/star/group
+
+if ( -r $GROUP_DIR/star_cshrc.csh ) then
+    source $GROUP_DIR/star_cshrc.csh
+else
+    echo "ERROR: Cannot read $GROUP_DIR/star_cshrc.csh"
+    exit 1
+endif
+
+echo "GROUP_DIR=$GROUP_DIR"
+echo "STAR=$STAR"
+echo "STAR_LEVEL=$STAR_LEVEL"
+echo "STAR_HOST_SYS=$STAR_HOST_SYS"
+
+alias starver
+starver SL19b
+rehash
+
+echo "STAR=$STAR"
+echo "STAR_LEVEL=$STAR_LEVEL"
+echo "STAR_HOST_SYS=$STAR_HOST_SYS"
+echo "ROOTSYS=$ROOTSYS"
+which root4star
+
+<!-- Edit this line to adjust the directory where the trees are stored. -->
+set LOCATION=&LOCATION;
+set OUTLOCATION=&OUTLOCATION;
+set RUN=&RUN;
+
+
+echo User code starting at
+date
+
+mkdir -p ${OUTLOCATION}
+
+# sleep a random number of seconds, so that multiple instances do not all start at once
+set SEC=`echo 'r=$RANDOM; let "r %= 60"; echo $r' | zsh`
+echo sleeping $SEC sec
+sleep ${SEC}s
+
+
+mkdir -p ${LOCATION}
+mkdir -p ${OUTLOCATION}
+
+
+echo root4star -b -q StRoot/StEEmcPool/EEmcTree/macros/runModifiedPi0Selector2015.C\(\"${LOCATION}/${RUN}\/\",\"${OUTLOCATION}\"\)
+time root4star -b -q StRoot/StEEmcPool/EEmcTree/macros/runModifiedPi0Selector2015.C\(\"${LOCATION}/${RUN}\/\",\"${OUTLOCATION}\"\)
+
+
+</command>
+
+<SandBox>
+   <Package>
+      <File>file:./StRoot/StEEmcPool/EEmcTree/macros/runModifiedPi0Selector2015.C</File>
+      <File>file:./.sl73_x8664_gcc485</File>
+   </Package>
+</SandBox>
+
+<stdout URL="file:&OUTLOCATION;/run&RUN;ChrisStat.log" />
+<stderr URL="file:&OUTLOCATION;/run&RUN;ChrisStat.err" />
+
+
+<Generator>
+   <Location>./condor</Location>
+</Generator>
+
+</job>
+

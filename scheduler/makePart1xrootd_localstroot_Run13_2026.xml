@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+
+<job simulateSubmission="false" maxFilesPerProcess="1" fileListSyntax="xrootd" >
+
+<shell>singularity exec -e -B /direct -B /star -B /afs -B /gpfs -B /sdcc/lustre02 /cvmfs/star.sdcc.bnl.gov/containers/rhic_sl7.sif</shell>
+
+
+<!-- Template parameters are
+   RUN - the run number
+-->
+
+<!-- Note: this xml script will not overwrite already existing part1 files. -->
+
+<command>
+
+echo User code starting at
+date
+
+<!-- 2026 updates-->
+echo "Setting up STAR environment inside Singularity"
+echo "SINGULARITY_CONTAINER=$SINGULARITY_CONTAINER"
+
+setenv USE_NFS4 1
+setenv GROUP_DIR /star/nfs4/AFS/star/group
+
+if ( -r $GROUP_DIR/star_cshrc.csh ) then
+    source $GROUP_DIR/star_cshrc.csh
+else
+    echo "ERROR: Cannot read $GROUP_DIR/star_cshrc.csh"
+    exit 1
+endif
+
+echo "GROUP_DIR=$GROUP_DIR"
+echo "STAR=$STAR"
+echo "STAR_LEVEL=$STAR_LEVEL"
+echo "STAR_HOST_SYS=$STAR_HOST_SYS"
+
+alias starver
+starver SL19b
+rehash
+
+echo "STAR=$STAR"
+echo "STAR_LEVEL=$STAR_LEVEL"
+echo "STAR_HOST_SYS=$STAR_HOST_SYS"
+echo "ROOTSYS=$ROOTSYS"
+which root4star
+
+<!-- setup environment -->
+set OUTDIR=/gpfs01/star/scratch/&USER;
+set RUNDIR=&RUN;
+
+cp $FILELIST files.lis
+awk '!($2="")' files.lis > runfiles.lis
+
+foreach mudstinput ( `cat runfiles.lis` )
+echo $mudstinput
+
+echo Number of files in &RUN; is
+wc -l runfiles.lis
+
+ls -la
+set FILE1=$FILEBASENAME.EEmcTree_Part1.root
+mkdir $OUTDIR/$RUNDIR
+mkdir $OUTDIR/$RUNDIR/log
+
+if (! -e $OUTDIR/$RUNDIR/$FILE1 ) then
+
+    echo root4star -b -q macros/makeEEmcTreePart1.C\(-1, -1, \"$mudstinput\", \"$OUTDIR/$RUNDIR/$FILE1\"\)  
+    root4star -b -q macros/makeEEmcTreePart1.C\(-1,-1,\"$mudstinput\",\"$OUTDIR/$RUNDIR/$FILE1\"\) 
+
+    mv /gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME.std* $OUTDIR/$RUNDIR/log/
+
+endif
+
+echo All done at
+date
+ls -lh
+
+</command>
+
+<!-- SL64 for summer 2017 gcc 482, SL73 gcc 485 summer 2018 -->
+<!-- SL64 for summer 2026 : sl73_x8664_gcc485 -->
+
+<SandBox>
+   <Package>
+      <File>file:./macros/makeEEmcTreePart1.C</File>
+      <File>file:./.sl73_x8664_gcc485</File>
+   </Package>
+</SandBox>
+
+	      <!-- <input URL="catalog:star.bnl.gov?production=P16id,trgsetupname~pp200long,filename~st_physics_%&RUN;_raw,filetype=daq_reco_MuDst,esmd=1,eemc=1,sanity=1,runnumber=&RUN;" nFiles="all" /> -->
+<input URL="catalog:star.bnl.gov?production=P14ia,trgsetupname~pp500,filename~st_physics_%&RUN;_raw,filetype=daq_reco_MuDst,esmd=1,eemc=1,sanity=1,runnumber=&RUN;" nFiles="all" />
+  <stdout URL="file:/gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME.stdout" />
+  <stderr URL="file:/gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME.stderr" />
+  <Generator>
+    <Location>./condor</Location>
+  </Generator>
+
+</job>

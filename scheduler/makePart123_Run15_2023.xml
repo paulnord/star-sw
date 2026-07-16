@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+
+<job simulateSubmission="false" maxFilesPerProcess="1" fileListSyntax="xrootd" >
+
+<!-- Template parameters are
+   RUN - the run number
+-->
+
+<!-- Note: this xml script will not overwrite already existing part1 files. -->
+
+<command>
+
+echo User code starting at
+date
+
+
+echo changed from starver SL16i to stardev on 5/25/2018
+echo and then to SL18b 6/8/18
+
+<!-- stardev -->
+<!-- For Run 12 data try SL18b, as per locally compiled packages. 6/8/18 -->
+starver SL18b
+
+set OUTDIR=/gpfs01/star/scratch/&USER;
+set RUNDIR=&RUN;
+
+cp $FILELIST files.lis
+awk '!($2="")' files.lis > runfiles.lis
+
+foreach mudstinput ( `cat runfiles.lis` )
+echo $mudstinput
+
+echo Number of files in &RUN; is
+wc -l runfiles.lis
+
+ls -la
+set FILE1=$FILEBASENAME.EEmcTree_Part1.root
+mkdir $OUTDIR/$RUNDIR
+mkdir $OUTDIR/$RUNDIR/log
+
+if (! -e $OUTDIR/$RUNDIR/$FILE1 ) then
+
+    echo root4star -b -q macros/makeEEmcTreePart1.C\(-1, -1, \"$mudstinput\", \"$OUTDIR/$RUNDIR/$FILE1\"\)  
+    root4star -b -q macros/makeEEmcTreePart1.C\(-1,-1,\"$mudstinput\",\"$OUTDIR/$RUNDIR/$FILE1\"\) 
+
+     <!--  Edit the following line to adjust for which algorithms trees are made. -->
+    foreach ALGO ( TSIU )
+
+          <!--  Edit the following two lines to adjust which trigger flag the files have. -->
+          <!--  Typically, data from run 6 is flag 'h' and MC for run 6 is 'f'.           -->
+          set FILE1=$OUTDIR/$RUNDIR/$FILE1
+          set FILE2=${FILE1:t:s/Part1.root/Part2/}.${ALGO}.root
+          set FILE3=${FILE1:t:s/Part1.root/Part3/}.${ALGO}.root
+
+          <!--  This is statement makes it so that existing files in the directory are not overwritten. -->
+          if ( ! -e ${FILE1:h}/$FILE3 ) then
+               echo $FILE1 $FILE2 $FILE3
+               echo In progress $JOBID >>! ${FILE1:h}/$FILE2
+               date >> ${FILE1:h}/$FILE2
+
+               # Make Part 2 and 3 for this ALGO
+               <!--  Change the last parameter 0 to a 1 if using MC data instead of real data. -->
+               echo root4star -b -q macros/makeEEmcTreePart2and3_${ALGO}.C\(\"${FILE1}\",\"${FILE2}\",\"${FILE3}\",-1,0\)
+               time root4star -b -q macros/makeEEmcTreePart2and3_${ALGO}.C\(\"${FILE1}\",\"${FILE2}\",\"${FILE3}\",-1,0\)
+
+               echo $FILE2 $FILE3 ${FILE1:h}
+               cp $FILE2 $FILE3 ${FILE1:h}
+
+          endif
+    end
+
+
+    mv /gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME23.std* $OUTDIR/$RUNDIR/log/
+
+endif
+
+echo All done at
+date
+ls -lh
+
+</command>
+
+<!-- SL64 for summer 2017 gcc 482, SL73 gcc 485 summer 2018 -->
+
+<SandBox>
+   <Package>
+      <File>file:./macros/makeEEmcTreePart1.C</File>
+      <File>file:./macros/makeEEmcTreePart2and3.C</File>
+      <File>file:./.sl73_gcc485</File>
+   </Package>
+</SandBox>
+
+<input URL="catalog:star.bnl.gov?production=P16id,trgsetupname~pp200long,filename~st_physics_%&RUN;_raw,filetype=daq_reco_MuDst,tpx=1,emc=1,eemc=1,sanity=1,runnumber=&RUN;" nFiles="all" />
+  <stdout URL="file:/gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME-23.stdout" />
+  <stderr URL="file:/gpfs01/star/scratch/&USER;/log/output_&RUN;-$FILEBASENAME-23.stderr" />
+  <Generator>
+    <Location>./condor</Location>
+  </Generator>
+
+</job>
+

@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+
+<job simulateSubmission="false" filesPerHour="60" nProcesses="1" >
+
+<shell>singularity exec -e -B /direct -B /star -B /afs -B /gpfs -B /sdcc/lustre02 /cvmfs/star.sdcc.bnl.gov/containers/rhic_sl7.sif</shell>
+
+<command>
+
+echo "Setting up STAR environment inside Singularity"
+echo "SINGULARITY_CONTAINER=$SINGULARITY_CONTAINER"
+
+setenv USE_NFS4 1
+setenv GROUP_DIR /star/nfs4/AFS/star/group
+
+if ( -r $GROUP_DIR/star_cshrc.csh ) then
+    source $GROUP_DIR/star_cshrc.csh
+else
+    echo "ERROR: Cannot read $GROUP_DIR/star_cshrc.csh"
+    exit 1
+endif
+
+echo "GROUP_DIR=$GROUP_DIR"
+echo "STAR=$STAR"
+echo "STAR_LEVEL=$STAR_LEVEL"
+echo "STAR_HOST_SYS=$STAR_HOST_SYS"
+
+alias starver
+starver SL19b
+rehash
+
+echo "STAR=$STAR"
+echo "STAR_LEVEL=$STAR_LEVEL"
+echo "STAR_HOST_SYS=$STAR_HOST_SYS"
+echo "ROOTSYS=$ROOTSYS"
+which root4star
+
+set FILL=&FILL;
+set LOCATION=&LOCATION;
+set OUTLOCATION=&OUTLOCATION;
+set WORKDIR=&WORKDIR;
+
+set MACRO=${WORKDIR}/StRoot/StEEmcPool/EEmcTree/macros/runPi0selector2013.C
+set RUNLIST=run13_fill_lists/${FILL}.txt
+set OUTFILE=${OUTLOCATION}/${FILL}.root
+
+echo "============================================================"
+echo "User code starting at"
+date
+echo "FILL=${FILL}"
+echo "LOCATION=${LOCATION}"
+echo "OUTLOCATION=${OUTLOCATION}"
+echo "WORKDIR=${WORKDIR}"
+echo "MACRO=${MACRO}"
+echo "RUNLIST=${RUNLIST}"
+echo "OUTFILE=${OUTFILE}"
+echo "============================================================"
+
+if ( ! -r ${MACRO} ) then
+    echo "ERROR: Cannot read macro ${MACRO}"
+    exit 3
+endif
+
+if ( ! -r ${RUNLIST} ) then
+    echo "ERROR: Cannot read runlist ${RUNLIST}"
+    echo "Current directory:"
+    pwd
+    echo "Directory listing:"
+    ls -la
+    echo "run13_fill_lists listing, if present:"
+    ls -la run13_fill_lists
+    exit 2
+endif
+
+echo "Runlist line count:"
+wc -l ${RUNLIST}
+
+if ( ! -s ${RUNLIST} ) then
+    echo "ERROR: empty runlist for ${FILL}"
+    exit 2
+endif
+
+echo "First few runlist entries:"
+head ${RUNLIST}
+
+mkdir -p ${OUTLOCATION}
+
+# Sleep a random number of seconds so jobs do not all start at once.
+set SEC=`echo 'r=$RANDOM; let "r %= 60"; echo $r' | zsh`
+echo sleeping $SEC sec
+sleep ${SEC}s
+
+echo "Running:"
+echo root4star -b -q ${MACRO}\(\"TSIU\",\"TSIU\",-1,\"${RUNLIST}\",\"${OUTFILE}\"\)
+
+time root4star -b -q ${MACRO}\(\"TSIU\",\"TSIU\",-1,\"${RUNLIST}\",\"${OUTFILE}\"\)
+
+set STATUS=$status
+
+echo "root4star exit status: ${STATUS}"
+
+if ( ${STATUS} != 0 ) then
+    echo "ERROR: root4star returned nonzero status ${STATUS}"
+    exit ${STATUS}
+endif
+
+if ( ! -s ${OUTFILE} ) then
+    echo "ERROR: output file was not created or is empty: ${OUTFILE}"
+    exit 4
+endif
+
+echo "Output file exists:"
+ls -lh ${OUTFILE}
+
+echo "Finished at"
+date
+
+exit 0
+
+</command>
+
+<SandBox>
+   <Package>
+      <File>file:./StRoot/StEEmcPool/EEmcTree/macros/runPi0selector2013.C</File>
+      <File>file:./.sl73_x8664_gcc485</File>
+      <File>file:./run13_fill_lists</File>
+   </Package>
+</SandBox>
+
+<stdout URL="file:&OUTLOCATION;/&FILL;.log" />
+<stderr URL="file:&OUTLOCATION;/&FILL;.err" />
+
+<Generator>
+   <Location>./condor</Location>
+</Generator>
+
+</job>

@@ -1,0 +1,488 @@
+/* 
+ * \author S. Gliske, Aug 2012
+ *
+ * For description, see header.
+ *
+ */
+
+//#define DEBUG
+
+#include <TROOT.h>
+#include <TTree.h>
+#include <TFile.h>
+#include <TSelector.h>
+#include <TGraph.h>
+#include <TClonesArray.h>
+#include <TList.h>
+#include <assert.h>
+#include <TMath.h>
+
+#include "StRoot/StEEmcPool/EEmcTreeContainers/EEmcSmdCluster.h"
+#include "StRoot/StEEmcPool/EEmcTreeContainers/EEmcHit.h"
+#include "StRoot/StEEmcPool/EEmcTreeContainers/EEmcParticleCandidate.h"
+#include "StRoot/StEEmcPool/EEmcTreeContainers/EEmc2ParticleCandidate.h"
+
+#include "StRoot/StEEmcPool/EEmcTreeContainers/StSpinInfo.h"
+
+#include "Pi0Merger.h"
+
+#include <cmath>
+#include <string>
+#include <iostream>
+#include <sstream>
+using std::cout;
+using std::endl;
+
+#include "Pi0spinSelector.h"
+#include "Pi0selector.h"
+
+// constants
+
+// Constructor: initialize all the pointers to zero.
+Pi0spinSelector::Pi0spinSelector( TTree *) :
+   TriggerUser(), Pi0user(), mRootS( 200 ) {
+
+   requireBxingCut(1);
+
+   // nothing else to do
+};
+
+Pi0spinSelector::~Pi0spinSelector(){
+   // nothing to do
+};
+
+// Initialize
+void Pi0spinSelector::Init( TTree* tree1 ){
+  //   cout << "Pi0spinSelector::Init( TTree* tree1 )" << endl;
+
+   // make sure the tree is loaded, to avoid problems
+   tree1->LoadTree(0);
+
+   // initilize the trigger portion
+   initTriggers( tree1 );
+
+   // initialize the pi0 portion
+   initPi0s( tree1, fOption );
+
+   // construct the histograms
+   const Char_t spinName[5][10] = { "tot", "s5", "s6", "s9", "s10" };
+   Double_t halfPi = TMath::Pi() * 0.5;
+
+   std::stringstream ss;
+
+   hMpTA   = new TH2F( "hMpTA", "M_{#gamma#gamma} vs. P_{T};M_{#gamma#gamma} [GeV];P_{T} [GeV]", 120, 0, 0.6, 100, 0, 10 );
+   hMpTB   = new TH2F( "hMpTB", "M_{#gamma#gamma} vs. P_{T};M_{#gamma#gamma} [GeV];P_{T} [GeV]", 120, 0, 0.6, 100, 10, 25 );
+   hMxF    = new TH2F( "hMxF", "M_{#gamma#gamma} vs. x_{F};M_{#gamma#gamma} [GeV];x_{F}", 120, 0, 0.6, 100, 0, 1 );
+   fOutput->Add( hMpTA );
+   fOutput->Add( hMpTB );
+   fOutput->Add( hMxF );
+
+   hIM_pi0_tot = new TH1F("hIM_pi0_tot","Invariant Mass - pi0s", 100, 0.0, 0.5);
+   hIM_pi0_tot->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_tot );
+
+   hIM_pi0_s5 = new TH1F("hIM_pi0_s5","Invariant Mass - pi0s", 100, 0.0, 0.5);
+   hIM_pi0_s5->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5 );
+
+   hIM_pi0_s6 = new TH1F("hIM_pi0_s6","Invariant Mass - pi0s", 100, 0.0, 0.5);
+   hIM_pi0_s6->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6 );
+
+   hIM_pi0_s9 = new TH1F("hIM_pi0_s9","Invariant Mass - pi0s", 100, 0.0, 0.5);
+   hIM_pi0_s9->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9 );
+
+   hIM_pi0_s10 = new TH1F("hIM_pi0_s10","Invariant Mass - pi0s", 100, 0.0, 0.5);
+   hIM_pi0_s10->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10 );
+
+   // Hitograms in pT Bins
+
+   hIM_pi0_s5_pT3 = new TH1F("hIM_pi0_s5_pT3","Invariant Mass - pi0s - pT = 3.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT3->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT3 );
+
+   hIM_pi0_s6_pT3 = new TH1F("hIM_pi0_s6_pT3","Invariant Mass - pi0s - pT = 3.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT3->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT3 );
+
+   hIM_pi0_s9_pT3 = new TH1F("hIM_pi0_s9_pT3","Invariant Mass - pi0s - pT = 3.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT3->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT3 );
+
+   hIM_pi0_s10_pT3 = new TH1F("hIM_pi0_s10_pT3","Invariant Mass - pi0s - pT = 3.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT3->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT3 );
+
+   hIM_pi0_s5_pT4 = new TH1F("hIM_pi0_s5_pT4","Invariant Mass - pi0s - pT = 4.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT4->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT4 );
+
+   hIM_pi0_s6_pT4 = new TH1F("hIM_pi0_s6_pT4","Invariant Mass - pi0s - pT = 4.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT4->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT4 );
+
+   hIM_pi0_s9_pT4 = new TH1F("hIM_pi0_s9_pT4","Invariant Mass - pi0s - pT = 4.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT4->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT4 );
+
+   hIM_pi0_s10_pT4 = new TH1F("hIM_pi0_s10_pT4","Invariant Mass - pi0s - pT = 4.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT4->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT4 );
+
+   hIM_pi0_s5_pT5 = new TH1F("hIM_pi0_s5_pT5","Invariant Mass - pi0s - pT = 5.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT5->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT5 );
+
+   hIM_pi0_s6_pT5 = new TH1F("hIM_pi0_s6_pT5","Invariant Mass - pi0s - pT = 5.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT5->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT5 );
+
+   hIM_pi0_s9_pT5 = new TH1F("hIM_pi0_s9_pT5","Invariant Mass - pi0s - pT = 5.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT5->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT5 );
+
+   hIM_pi0_s10_pT5 = new TH1F("hIM_pi0_s10_pT5","Invariant Mass - pi0s - pT = 5.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT5->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT5 );
+
+   hIM_pi0_s5_pT6 = new TH1F("hIM_pi0_s5_pT6","Invariant Mass - pi0s - pT = 6.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT6->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT6 );
+
+   hIM_pi0_s6_pT6 = new TH1F("hIM_pi0_s6_pT6","Invariant Mass - pi0s - pT = 6.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT6->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT6 );
+
+   hIM_pi0_s9_pT6 = new TH1F("hIM_pi0_s9_pT6","Invariant Mass - pi0s - pT = 6.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT6->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT6 );
+
+   hIM_pi0_s10_pT6 = new TH1F("hIM_pi0_s10_pT6","Invariant Mass - pi0s - pT = 6.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT6->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT6 );
+
+   hIM_pi0_s5_pT7 = new TH1F("hIM_pi0_s5_pT7","Invariant Mass - pi0s - pT = 7.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT7->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT7 );
+
+   hIM_pi0_s6_pT7 = new TH1F("hIM_pi0_s6_pT7","Invariant Mass - pi0s - pT = 7.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT7->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT7 );
+
+   hIM_pi0_s9_pT7 = new TH1F("hIM_pi0_s9_pT7","Invariant Mass - pi0s - pT = 7.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT7->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT7 );
+
+   hIM_pi0_s10_pT7 = new TH1F("hIM_pi0_s10_pT7","Invariant Mass - pi0s - pT = 7.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT7->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT7 );
+
+   hIM_pi0_s5_pT8 = new TH1F("hIM_pi0_s5_pT8","Invariant Mass - pi0s - pT = 8.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT8->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT8 );
+
+   hIM_pi0_s6_pT8 = new TH1F("hIM_pi0_s6_pT8","Invariant Mass - pi0s - pT = 8.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT8->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT8 );
+
+   hIM_pi0_s9_pT8 = new TH1F("hIM_pi0_s9_pT8","Invariant Mass - pi0s - pT = 8.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT8->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT8 );
+
+   hIM_pi0_s10_pT8 = new TH1F("hIM_pi0_s10_pT8","Invariant Mass - pi0s - pT = 8.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT8->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT8 );
+
+   hIM_pi0_s5_pT9 = new TH1F("hIM_pi0_s5_pT9","Invariant Mass - pi0s - pT = 9.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT9->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT9 );
+
+   hIM_pi0_s6_pT9 = new TH1F("hIM_pi0_s6_pT9","Invariant Mass - pi0s - pT = 9.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT9->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT9 );
+
+   hIM_pi0_s9_pT9 = new TH1F("hIM_pi0_s9_pT9","Invariant Mass - pi0s - pT = 39.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT9->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT9 );
+
+   hIM_pi0_s10_pT9 = new TH1F("hIM_pi0_s10_pT9","Invariant Mass - pi0s - pT = 9.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT9->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT9 );
+
+   hIM_pi0_s5_pT10 = new TH1F("hIM_pi0_s5_pT10","Invariant Mass - pi0s - pT = 10.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT10->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT10 );
+
+   hIM_pi0_s6_pT10 = new TH1F("hIM_pi0_s6_pT10","Invariant Mass - pi0s - pT = 10.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT10->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT10 );
+
+   hIM_pi0_s9_pT10 = new TH1F("hIM_pi0_s9_pT10","Invariant Mass - pi0s - pT = 10.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT10->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT10 );
+
+   hIM_pi0_s10_pT10 = new TH1F("hIM_pi0_s10_pT10","Invariant Mass - pi0s - pT = 10.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT10->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT10 );
+
+   hIM_pi0_s5_pT11 = new TH1F("hIM_pi0_s5_pT11","Invariant Mass - pi0s - pT = 11.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT11->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT11 );
+
+   hIM_pi0_s6_pT11 = new TH1F("hIM_pi0_s6_pT11","Invariant Mass - pi0s - pT = 11.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT11->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT11 );
+
+   hIM_pi0_s9_pT11 = new TH1F("hIM_pi0_s9_pT11","Invariant Mass - pi0s - pT = 11.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT11->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT11 );
+
+   hIM_pi0_s10_pT11 = new TH1F("hIM_pi0_s10_pT11","Invariant Mass - pi0s - pT = 11.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT11->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT11 );
+
+   hIM_pi0_s5_pT12 = new TH1F("hIM_pi0_s5_pT12","Invariant Mass - pi0s - pT = 12.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT12->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT12 );
+
+   hIM_pi0_s6_pT12 = new TH1F("hIM_pi0_s6_pT12","Invariant Mass - pi0s - pT = 12.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT12->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT12 );
+
+   hIM_pi0_s9_pT12 = new TH1F("hIM_pi0_s9_pT12","Invariant Mass - pi0s - pT = 12.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT12->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT12 );
+
+   hIM_pi0_s10_pT12 = new TH1F("hIM_pi0_s10_pT12","Invariant Mass - pi0s - pT = 12.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT12->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT12 );
+
+   hIM_pi0_s5_pT13 = new TH1F("hIM_pi0_s5_pT13","Invariant Mass - pi0s - pT = 13.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT13->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT13 );
+
+   hIM_pi0_s6_pT13 = new TH1F("hIM_pi0_s6_pT13","Invariant Mass - pi0s - pT = 13.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT13->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT13 );
+
+   hIM_pi0_s9_pT13 = new TH1F("hIM_pi0_s9_pT13","Invariant Mass - pi0s - pT = 13.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT13->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT13 );
+
+   hIM_pi0_s10_pT13 = new TH1F("hIM_pi0_s10_pT13","Invariant Mass - pi0s - pT = 13.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT13->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT13 );
+
+   hIM_pi0_s5_pT14 = new TH1F("hIM_pi0_s5_pT14","Invariant Mass - pi0s - pT = 14.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT14->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT14 );
+
+   hIM_pi0_s6_pT14 = new TH1F("hIM_pi0_s6_pT14","Invariant Mass - pi0s - pT = 14.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT14->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT14 );
+
+   hIM_pi0_s9_pT14 = new TH1F("hIM_pi0_s9_pT14","Invariant Mass - pi0s - pT = 14.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT14->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT14 );
+
+   hIM_pi0_s10_pT14 = new TH1F("hIM_pi0_s10_pT14","Invariant Mass - pi0s - pT = 14.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT14->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT14 );
+
+   hIM_pi0_s5_pT15 = new TH1F("hIM_pi0_s5_pT15","Invariant Mass - pi0s - pT = 15.5", 100, 0.0, 0.5);
+   hIM_pi0_s5_pT15->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s5_pT15 );
+
+   hIM_pi0_s6_pT15 = new TH1F("hIM_pi0_s6_pT15","Invariant Mass - pi0s - pT = 15.5", 100, 0.0, 0.5);
+   hIM_pi0_s6_pT15->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s6_pT15 );
+
+   hIM_pi0_s9_pT15 = new TH1F("hIM_pi0_s9_pT15","Invariant Mass - pi0s - pT = 15.5", 100, 0.0, 0.5);
+   hIM_pi0_s9_pT15->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s9_pT15 );
+
+   hIM_pi0_s10_pT15 = new TH1F("hIM_pi0_s10_pT15","Invariant Mass - pi0s - pT = 15.5", 100, 0.0, 0.5);
+   hIM_pi0_s10_pT15->GetXaxis()->SetTitle("Invariant Mass in GeV/c^2");
+   fOutput->Add( hIM_pi0_s10_pT15 );
+
+   cout << "Defined pi0 histogram - tdss" << endl; 
+
+   //cout << "-----> COMPLETED Pi0spinSelector::Init( TTree* tree1 )" << endl;
+};
+
+// process each entry
+Bool_t Pi0spinSelector::Process(Long64_t entry) {
+
+   // check trigger and jump out now (with no error) if it fails
+    if( !eventPassesTrigger( entry ) )
+      return kTRUE;
+
+   // get pi0s
+   assert( getPi0s(entry) == 0 );
+
+   // jump out now if no pi0s this event
+   if( mPairVec.empty() )
+      return kTRUE;
+
+   // iterate over rec pairs and fill histograms
+   std::vector< std::pair< const EEmc2ParticleCandidate_t*, Int_t > >::iterator pairIter;
+
+   for( pairIter = mPairVec.begin(); pairIter != mPairVec.end(); ++pairIter ){
+      const EEmc2ParticleCandidate_t* recPair = pairIter->first;
+
+      Double_t M = recPair->M;
+      Double_t pT = recPair->PT;
+      Double_t xF = recPair->momentum.Pz() * 2 / mRootS;
+      Double_t eta = recPair->momentum.Eta();
+      Double_t phi = recPair->momentum.Phi();
+      Int_t pTBin = pairIter->second;
+
+      //     cout << "Pi0 mass - tdss " << M << endl; 
+
+      Int_t xFBin = 0;
+      while( xFBin <= nBinsXF && mXFbins[xFBin] < xF )
+         ++xFBin;
+      --xFBin;  // want 1st valid bin to be 0th bin
+
+      // set range of phi to +/- Pi
+      if (phi >  TMath::Pi()) phi -= 2*TMath::Pi();
+      if (phi < -TMath::Pi()) phi += 2*TMath::Pi();
+
+      Int_t hemi = 0;
+      TVector3 spinVec; // spin vector
+      if (phi>0&&phi<=TMath::Pi()) {
+         spinVec.SetXYZ(0, 1, 0); // always calculate as "spin-up"
+         hemi = 0;
+      } else {
+         spinVec.SetXYZ(0,-1,0);  // always calculate as "spin-down"
+         hemi = 1;
+      };
+
+      // compute phi_S
+      spinVec.RotateZ(-1*phi);
+      Double_t phiS = spinVec.Phi();
+
+      // set range of phiS to +/- Pi
+      if (phiS >  TMath::Pi()) phiS -= 2*TMath::Pi();
+      if (phiS < -TMath::Pi()) phiS += 2*TMath::Pi();
+
+      Int_t spinBin = TOT;
+      Int_t spintest = 0;
+      if( mSpinInfo->getSpin4() == 5 ){
+	spinBin = S5;
+	spintest = 5;}
+      else if( mSpinInfo->getSpin4() == 6 ){
+	spinBin = S6;
+	spintest = 6;}
+      else if( mSpinInfo->getSpin4() == 9 ){
+	spinBin = S9;
+	spintest = 9;}
+      else if( mSpinInfo->getSpin4() == 10 ){
+	spinBin = S10;
+	spintest = 10;}
+
+      // start filling
+      hMpTA->Fill( M, pT );
+      hMpTB->Fill( M, pT );
+      hMxF->Fill( M, xF );
+      hIM_pi0_tot->Fill( M );     //tdss
+
+
+      // only fill if valid polarization
+
+      //	cout << "Spin All" << spintest << endl;
+
+      if(spintest == 5){
+	hIM_pi0_s5->Fill( M ); 
+	if(pT>=3.0 && pT<4.0)hIM_pi0_s5_pT3->Fill( M );
+	if(pT>=4.0 && pT<5.0)hIM_pi0_s5_pT4->Fill( M );
+	if(pT>=5.0 && pT<6.0)hIM_pi0_s5_pT5->Fill( M );
+	if(pT>=6.0 && pT<7.0)hIM_pi0_s5_pT6->Fill( M );
+	if(pT>=7.0 && pT<8.0)hIM_pi0_s5_pT7->Fill( M );
+	if(pT>=8.0 && pT<9.0)hIM_pi0_s5_pT8->Fill( M );
+	if(pT>=9.0 && pT<10.0)hIM_pi0_s5_pT9->Fill( M );
+	if(pT>=10.0 && pT<11.0)hIM_pi0_s5_pT10->Fill( M );
+	if(pT>=11.0 && pT<12.0)hIM_pi0_s5_pT11->Fill( M );
+	if(pT>=12.0 && pT<13.0)hIM_pi0_s5_pT12->Fill( M );
+	if(pT>=13.0 && pT<14.0)hIM_pi0_s5_pT13->Fill( M );
+	if(pT>=14.0 && pT<15.0)hIM_pi0_s5_pT14->Fill( M );
+	if(pT>=15.0 && pT<16.0)hIM_pi0_s5_pT15->Fill( M );
+      }
+      if(spintest == 6){
+	hIM_pi0_s6->Fill( M ); 
+	if(pT>=3.0 && pT<4.0)hIM_pi0_s6_pT3->Fill( M );
+	if(pT>=4.0 && pT<5.0)hIM_pi0_s6_pT4->Fill( M );
+	if(pT>=5.0 && pT<6.0)hIM_pi0_s6_pT5->Fill( M );
+	if(pT>=6.0 && pT<7.0)hIM_pi0_s6_pT6->Fill( M );
+	if(pT>=7.0 && pT<8.0)hIM_pi0_s6_pT7->Fill( M );
+	if(pT>=8.0 && pT<9.0)hIM_pi0_s6_pT8->Fill( M );
+	if(pT>=9.0 && pT<10.0)hIM_pi0_s6_pT9->Fill( M );
+	if(pT>=10.0 && pT<11.0)hIM_pi0_s6_pT10->Fill( M );
+	if(pT>=11.0 && pT<12.0)hIM_pi0_s6_pT11->Fill( M );
+	if(pT>=12.0 && pT<13.0)hIM_pi0_s6_pT12->Fill( M );
+	if(pT>=13.0 && pT<14.0)hIM_pi0_s6_pT13->Fill( M );
+	if(pT>=14.0 && pT<15.0)hIM_pi0_s6_pT14->Fill( M );
+	if(pT>=15.0 && pT<16.0)hIM_pi0_s6_pT15->Fill( M );
+      }
+
+      if(spintest == 9){
+	hIM_pi0_s9->Fill( M ); 
+	if(pT>=3.0 && pT<4.0)hIM_pi0_s9_pT3->Fill( M );
+	if(pT>=4.0 && pT<5.0)hIM_pi0_s9_pT4->Fill( M );
+	if(pT>=5.0 && pT<6.0)hIM_pi0_s9_pT5->Fill( M );
+	if(pT>=6.0 && pT<7.0)hIM_pi0_s9_pT6->Fill( M );
+	if(pT>=7.0 && pT<8.0)hIM_pi0_s9_pT7->Fill( M );
+	if(pT>=8.0 && pT<9.0)hIM_pi0_s9_pT8->Fill( M );
+	if(pT>=9.0 && pT<10.0)hIM_pi0_s9_pT9->Fill( M );
+	if(pT>=10.0 && pT<11.0)hIM_pi0_s9_pT10->Fill( M );
+	if(pT>=11.0 && pT<12.0)hIM_pi0_s9_pT11->Fill( M );
+	if(pT>=12.0 && pT<13.0)hIM_pi0_s9_pT12->Fill( M );
+	if(pT>=13.0 && pT<14.0)hIM_pi0_s9_pT13->Fill( M );
+	if(pT>=14.0 && pT<15.0)hIM_pi0_s9_pT14->Fill( M );
+	if(pT>=15.0 && pT<16.0)hIM_pi0_s9_pT15->Fill( M );
+      }
+      if(spintest == 10){
+	hIM_pi0_s10->Fill( M );
+	if(pT>=3.0 && pT<4.0)hIM_pi0_s10_pT3->Fill( M );
+	if(pT>=4.0 && pT<5.0)hIM_pi0_s10_pT4->Fill( M );
+	if(pT>=5.0 && pT<6.0)hIM_pi0_s10_pT5->Fill( M );
+	if(pT>=6.0 && pT<7.0)hIM_pi0_s10_pT6->Fill( M );
+	if(pT>=7.0 && pT<8.0)hIM_pi0_s10_pT7->Fill( M );
+	if(pT>=8.0 && pT<9.0)hIM_pi0_s10_pT8->Fill( M );
+	if(pT>=9.0 && pT<10.0)hIM_pi0_s10_pT9->Fill( M );
+	if(pT>=10.0 && pT<11.0)hIM_pi0_s10_pT10->Fill( M );
+	if(pT>=11.0 && pT<12.0)hIM_pi0_s10_pT11->Fill( M );
+	if(pT>=12.0 && pT<13.0)hIM_pi0_s10_pT12->Fill( M );
+	if(pT>=13.0 && pT<14.0)hIM_pi0_s10_pT13->Fill( M );
+	if(pT>=14.0 && pT<15.0)hIM_pi0_s10_pT14->Fill( M );
+	if(pT>=15.0 && pT<16.0)hIM_pi0_s10_pT15->Fill( M );
+      }
+
+   };
+
+   // no errors
+   return kTRUE;
+};
+
+void Pi0spinSelector::Terminate(){
+   // nothing to do here for now...
+};
+
+ClassImp(Pi0spinSelector);
+
+/*
+ * $Id: Pi0spinSelector.cxx,v 1.3 2012/12/04 22:34:23 sgliske Exp $
+ * $Log: Pi0spinSelector.cxx,v $
+ * Revision 1.3  2012/12/04 22:34:23  sgliske
+ * updates
+ *
+ * Revision 1.2  2012/12/03 23:15:13  sgliske
+ * updates
+ *
+ * Revision 1.1  2012/11/26 22:04:53  sgliske
+ * Main starting selector for data to compute cross section and spin asymetries
+ *
+ * 
+ */
